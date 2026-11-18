@@ -1,0 +1,17 @@
+{"v": 1, "ts": 1800000000.0, "source": "statusline", "session_id": "a1b2c3d4", "windows": {"five_hour": {"pct": 4, "resets_at": 1800018000, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800001200.0, "source": "statusline", "session_id": "a1b2c3d4", "windows": {"five_hour": {"pct": 6, "resets_at": 1800018000, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800002400.0, "source": "statusline", "session_id": "a1b2c3d4", "windows": {"five_hour": {"pct": 8, "resets_at": 1800018000, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800003600.0, "source": "statusline", "session_id": "a1b2c3d4", "windows": {"five_hour": {"pct": 10, "resets_at": 1800018000, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800004800.0, "source": "statusline", "session_id": "a1b2c3d4", "windows": {"five_hour": {"pct": 12, "resets_at": 1800018000, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800006000.0, "source": "statusline", "session_id": "a1b2c3d4", "windows": {"five_hour": {"pct": 14, "resets_at": 1800018000, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800007200.0, "source": "statusline", "session_id": "a1b2c3d4", "windows": {"five_hour": {"pct": 21, "resets_at": 1800018000, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800008400.0, "source": "statusline", "session_id": "a1b2c3d4", "windows": {"five_hour": {"pct": 23, "resets_at": 1800018000, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800009600.0, "source": "statusline", "session_id": "a1b2c3d4", "windows": {"five_hour": {"pct": 25, "resets_at": 1800018000, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800021600.0, "source": "stream", "session_id": "e5f60000", "windows": {"five_hour": {"pct": 1, "resets_at": 1800039600, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800022500.0, "source": "stream", "session_id": "e5f60001", "windows": {"five_hour": {"pct": 3, "resets_at": 1800039600, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800023400.0, "source": "stream", "session_id": "e5f60002", "windows": {"five_hour": {"pct": 6, "resets_at": 1800039600, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800024300.0, "source": "stream", "session_id": "e5f60003", "windows": {"five_hour": {"pct": 8, "resets_at": 1800039600, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800025200.0, "source": "stream", "session_id": "e5f60004", "windows": {"five_hour": {"pct": 11, "resets_at": 1800039600, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800026100.0, "source": "stream", "session_id": "e5f60005", "windows": {"five_hour": {"pct": 13, "resets_at": 1800039600, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800027000.0, "source": "stream", "session_id": "e5f60006", "windows": {"five_hour": {"pct": 15, "resets_at": 1800039600, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
+{"v": 1, "ts": 1800027900.0, "source": "stream", "session_id": "e5f60007", "windows": {"five_hour": {"pct": 18, "resets_at": 1800039600, "status": "allowed", "resolution": 1.0}}, "using_overage": null}
