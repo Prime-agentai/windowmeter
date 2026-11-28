@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-11-28)
+
+- `--prices FILE.json` is validated: a `null`, text, boolean, negative or non-finite price, or a
+  misspelt field (for example `cache_read` instead of `read`, which used to be ignored and priced
+  at the default), is now a one-line error. A `null` price used to crash with a traceback.
+
 ## 0.1.0 (2026-11-18)
 
 First release.

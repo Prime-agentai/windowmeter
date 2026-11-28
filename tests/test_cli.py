@@ -200,3 +200,13 @@ def test_run_forwards_sigterm_to_the_wrapped_command(tmp_path: Path) -> None:
     rc = proc.wait(timeout=20)
     assert marker.read_text() == "SIGTERM"
     assert rc == 143
+
+
+def test_bad_prices_file_is_a_clean_error(tmp_path: Path) -> None:
+    prices = tmp_path / "prices.json"
+    prices.write_text('{"m": {"input": 1, "read": null}}', encoding="utf-8")
+    r = wm(["rate", "--root", str(tmp_path), "--since", "9999d", "--prices", str(prices)], tmp_path)
+    assert r.returncode == 1
+    err = r.stderr.decode()
+    assert err.count("--prices:") == 1 and "'m' read must be a number" in err
+    assert "Traceback" not in err
