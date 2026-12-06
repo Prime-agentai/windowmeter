@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shlex
@@ -35,6 +36,52 @@ def parse_duration(text: str) -> float:
         raise argparse.ArgumentTypeError(f"not a duration: {text!r} (try 90s, 15m, 2h, 7d)")
     n, unit = float(m.group(1)), m.group(2) or "s"
     return n * {"s": 1, "m": 60, "h": 3600, "d": 86400}[unit]
+
+
+def positive_duration(text: str) -> float:
+    """A lookback window: a zero-length one reads as 'no data' and hides a typo."""
+    n = parse_duration(text)
+    if n <= 0:
+        raise argparse.ArgumentTypeError(f"must be longer than zero: {text!r} (try 90s, 15m, 2h, 7d)")
+    return n
+
+
+def percent(text: str) -> float:
+    """A gate threshold. NaN, infinity or a value above 100 would keep the gate open forever."""
+    try:
+        n = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {text!r}") from None
+    if not math.isfinite(n) or not 0 < n <= 100:
+        raise argparse.ArgumentTypeError(f"must be a percentage above 0 and at most 100, got {text!r}")
+    return n
+
+
+def positive_seconds(text: str) -> float:
+    try:
+        n = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number of seconds: {text!r}") from None
+    if not math.isfinite(n) or n <= 0:
+        raise argparse.ArgumentTypeError(f"must be a positive number of seconds, got {text!r}")
+    return n
+
+
+def positive_int(text: str) -> int:
+    try:
+        n = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {text!r}") from None
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {text!r}")
+    return n
+
+
+def _root(path: str | None) -> Path:
+    """The projects dir; one named on the command line must exist (a typo is not 'no spend')."""
+    if path and not Path(path).expanduser().is_dir():
+        raise SystemExit(f"windowmeter: --root: not a directory: {path}")
+    return projects_root(path)
 
 
 def _warn(msg: str) -> None:
@@ -271,7 +318,7 @@ def cmd_status(ns: argparse.Namespace) -> int:
         return 0
     est = {}
     if not ns.no_estimate:
-        spends = load_spend(projects_root(ns.root), since=now - ns.since)
+        spends = load_spend(_root(ns.root), since=now - ns.since)
         for w in ("five_hour", "seven_day"):
             rep = analyze([s for s in samples if s.ts >= now - ns.since], spends, w, _prices(ns.prices))
             if rep.overall.usd > 0:
@@ -293,7 +340,7 @@ def cmd_rate(ns: argparse.Namespace) -> int:
     now = time.time()
     since = now - ns.since
     samples = L.load(L.ledger_path(ns.ledger), since=since)
-    spends = load_spend(projects_root(ns.root), since=since)
+    spends = load_spend(_root(ns.root), since=since)
     group_by = None if ns.by == "none" else ns.by
     rep = analyze(samples, spends, ns.window, _prices(ns.prices), group_by)
     if ns.json:
@@ -441,14 +488,14 @@ def build_parser() -> argparse.ArgumentParser:
     def probe_args(x: argparse.ArgumentParser) -> None:
         x.add_argument("--model", default="haiku", help="model for the probe request (default haiku)")
         x.add_argument("--claude", default="claude", help="Claude Code executable")
-        x.add_argument("--timeout", type=float, default=120.0)
+        x.add_argument("--timeout", type=positive_seconds, default=120.0)
 
     pr = sub.add_parser("probe", help="take a sample now with one tiny `claude -p` request")
     probe_args(pr)
     pr.set_defaults(func=cmd_probe)
 
     def data_args(x: argparse.ArgumentParser, default_since: str) -> None:
-        x.add_argument("--since", type=parse_duration, default=parse_duration(default_since),
+        x.add_argument("--since", type=positive_duration, default=parse_duration(default_since),
                        help=f"look back this far (default {default_since})")
         x.add_argument("--root", help="Claude Code projects dir (default ~/.claude/projects)")
         x.add_argument("--prices", help="JSON file overriding API prices per model")
@@ -468,7 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
     ra.set_defaults(func=cmd_rate)
 
     g = sub.add_parser("gate", help="exit 0 if the window is under --max, 1 if over, 3 if unknown")
-    g.add_argument("--max", type=float, required=True, help="threshold in percent, e.g. 80")
+    g.add_argument("--max", type=percent, required=True, help="threshold in percent, e.g. 80")
     g.add_argument("--window", default="five_hour", choices=list(L.WINDOWS))
     g.add_argument("--max-age", type=parse_duration, default=parse_duration("15m"),
                    help="treat samples older than this as unknown (default 15m)")
@@ -478,7 +525,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.set_defaults(func=cmd_gate)
 
     lg = sub.add_parser("log", help="show the most recent samples")
-    lg.add_argument("-n", type=int, default=20)
+    lg.add_argument("-n", type=positive_int, default=20)
     lg.set_defaults(func=cmd_log)
 
     su = sub.add_parser("setup", help="route the Claude Code status line through windowmeter")
