@@ -16,6 +16,7 @@ written with a single ``O_APPEND`` write so concurrent writers never interleave 
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 from dataclasses import dataclass, field
@@ -64,34 +65,67 @@ class Sample:
     def from_json(cls, raw: JSON) -> Sample | None:
         try:
             windows: dict[str, Reading] = {}
-            for name, w in (raw.get("windows") or {}).items():
-                if not isinstance(w, dict) or not isinstance(w.get("pct"), (int, float)):
+            raw_windows = raw.get("windows") or {}
+            if not isinstance(raw_windows, dict):
+                return None
+            for name, w in raw_windows.items():
+                if not isinstance(w, dict):
                     continue
-                resets = w.get("resets_at")
+                pct = _pct(w.get("pct"))
+                if pct is None:
+                    continue
+                resolution = _num(w.get("resolution"))
                 windows[str(name)] = Reading(
-                    float(w["pct"]),
-                    int(resets) if isinstance(resets, (int, float)) else None,
+                    pct,
+                    _epoch(w.get("resets_at")),
                     w.get("status") if isinstance(w.get("status"), str) else None,
-                    float(w.get("resolution", 1.0)),
+                    resolution if resolution is not None and resolution > 0 else 1.0,
                 )
             sid = raw.get("session_id")
             overage = raw.get("using_overage")
-            return cls(float(raw["ts"]), str(raw.get("source", "?")),
+            ts = _num(raw.get("ts"))
+            if ts is None:
+                return None
+            return cls(ts, str(raw.get("source", "?")),
                        sid if isinstance(sid, str) else None, windows,
                        overage if isinstance(overage, bool) else None)
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             return None
 
 
 def _num(value: object) -> float | None:
+    """A finite JSON number, else None. ``Infinity``/``NaN`` parse as floats and would otherwise
+    reach ``int()`` (OverflowError) or be written to the ledger as invalid JSON."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value)
+    try:
+        n = float(value)
+    except OverflowError:  # an integer too large for a float
+        return None
+    return n if math.isfinite(n) else None
 
 
-def _int_or_none(value: object) -> int | None:
+def _pct(value: object) -> float | None:
+    """A utilization in percent: finite and not negative (overage can legitimately exceed 100)."""
     n = _num(value)
-    return int(n) if n is not None else None
+    return n if n is not None and n >= 0 else None
+
+
+def _fraction_to_pct(value: object) -> float | None:
+    """Stream-json reports utilization as a fraction (0.43); the ledger stores percent."""
+    frac = _pct(value)
+    if frac is None:
+        return None
+    pct = round(frac * 100, 4)
+    return pct if math.isfinite(pct) else None
+
+
+_MAX_EPOCH = 32_503_680_000  # year 3000; anything beyond is a bad reading, not a reset time
+
+
+def _epoch(value: object) -> int | None:
+    n = _num(value)
+    return int(n) if n is not None and 0 <= n <= _MAX_EPOCH else None
 
 
 def from_stream_event(event: JSON, ts: float | None = None, source: str = "stream",
@@ -108,15 +142,17 @@ def from_stream_event(event: JSON, ts: float | None = None, source: str = "strea
         for name, w in unified.items():
             if not isinstance(w, dict):
                 continue
-            frac = _num(w.get("utilization"))
-            if frac is None:
+            pct = _fraction_to_pct(w.get("utilization"))
+            if pct is None:
                 continue
-            windows[str(name)] = Reading(round(frac * 100, 4), _int_or_none(w.get("resetsAt")),
+            windows[str(name)] = Reading(pct, _epoch(w.get("resetsAt")),
                                          w.get("status") if isinstance(w.get("status"), str) else None)
-    elif isinstance(info.get("rateLimitType"), str) and _num(info.get("utilization")) is not None:
-        frac = _num(info.get("utilization")) or 0.0
-        windows[info["rateLimitType"]] = Reading(round(frac * 100, 4), _int_or_none(info.get("resetsAt")),
-                                                 info.get("status") if isinstance(info.get("status"), str) else None)
+    elif isinstance(info.get("rateLimitType"), str):
+        pct = _fraction_to_pct(info.get("utilization"))
+        if pct is not None:
+            windows[info["rateLimitType"]] = Reading(
+                pct, _epoch(info.get("resetsAt")),
+                info.get("status") if isinstance(info.get("status"), str) else None)
     if not windows:
         return None
     sid = event.get("session_id")
@@ -136,12 +172,12 @@ def from_statusline(payload: JSON, ts: float | None = None) -> Sample | None:
         w = limits.get(name)
         if not isinstance(w, dict):
             continue
-        pct = _num(w.get("used_percentage"))
+        pct = _pct(w.get("used_percentage"))
         if pct is None:
             continue
         # A whole-number reading only tells us the value to within a point; a decimal one to 0.1.
         resolution = 1.0 if float(pct).is_integer() else 0.1
-        windows[name] = Reading(pct, _int_or_none(w.get("resets_at")), None, resolution)
+        windows[name] = Reading(pct, _epoch(w.get("resets_at")), None, resolution)
     if not windows:
         return None
     sid = payload.get("session_id")

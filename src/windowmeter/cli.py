@@ -104,14 +104,17 @@ class Recorder:
             return None
         try:
             event = json.loads(text)
-        except (json.JSONDecodeError, UnicodeDecodeError):
+        except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
             return None
         if not isinstance(event, dict):
             return None
         sid = event.get("session_id")
         if isinstance(sid, str):
             self.session_id = sid
-        sample = L.from_stream_event(event, source=self.source, session_id=self.session_id)
+        try:
+            sample = L.from_stream_event(event, source=self.source, session_id=self.session_id)
+        except (ValueError, TypeError, OverflowError):
+            sample = None  # recording is best effort: an odd event must never break the stream
         if sample is not None:
             self._write(sample)
         return event
@@ -247,8 +250,8 @@ def cmd_statusline(ns: argparse.Namespace) -> int:
         payload = json.loads(data or b"{}")
         if isinstance(payload, dict):
             sample = L.from_statusline(payload)
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        payload = None
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError, ValueError, TypeError, OverflowError):
+        sample = None  # never break the status line over a reading we cannot parse
     if sample is not None:
         try:
             if L.should_record(sample, L.home() / "statusline-state.json", ns.min_interval):

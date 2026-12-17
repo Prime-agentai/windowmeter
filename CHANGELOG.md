@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.3 (2026-12-17)
+
+- A non-finite or out-of-range reading no longer breaks anything. JSON parsers accept `1e999` and
+  `NaN`; a `resets_at` like that reached `int()` and raised an OverflowError, so `tap` stopped
+  mid-stream (every line after the bad event was lost), `statusline` died before running your own
+  `--then` status line, and `run` aborted the wrapped command's output. One such line in the ledger
+  also made `status`, `rate`, `log` and `gate` tracebacks. Utilization must now be finite and not
+  negative, reset times a plausible epoch, resolution positive; anything else drops that field (or
+  that window) instead of the sample, and nothing invalid is ever written to the ledger. Lines
+  already in a ledger written by 0.1.2 are skipped on read.
+- A deeply nested JSON line (`RecursionError`) is ignored by `tap`, `run` and `statusline`.
+
 ## 0.1.2 (2026-12-06)
 
 - `gate --max` must be a percentage above 0 and at most 100. `--max nan` and `--max inf` used to
