@@ -65,6 +65,19 @@ def test_missing_root_is_an_error_not_an_empty_report(cmd: str, tmp_path: Path) 
     assert "Traceback" not in r.stderr
 
 
+def test_status_missing_root_is_an_error_even_with_an_empty_ledger(tmp_path: Path) -> None:
+    # `rate --root <typo>` was rejected but `status --root <typo>` exited 0 "No samples yet" when
+    # the ledger was empty, because the early return came before the root was looked at.
+    env = {**os.environ, "PYTHONPATH": SRC}
+    env.pop("WINDOWMETER_LEDGER", None)
+    r = subprocess.run([sys.executable, "-m", "windowmeter", "--ledger", str(tmp_path / "none.jsonl"),
+                        "status", "--root", str(tmp_path / "typo")],
+                       capture_output=True, text=True, env=env, timeout=60)
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "not a directory" in r.stderr and "--root" in r.stderr and r.stdout == ""
+    assert "Traceback" not in r.stderr
+
+
 def test_status_no_estimate_ignores_root(tmp_path: Path) -> None:
     r = wm("status", "--no-estimate", "--root", str(tmp_path / "typo"))
     assert r.returncode == 0, r.stderr

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.4 (2026-12-21)
+
+Found by running [argprobe](https://github.com/Prime-agentai/argprobe) (black-box argument prober)
+against windowmeter 0.1.3, then replayed by hand.
+
+- `status --root <missing dir>` exited 0 with "No samples yet" whenever the ledger was empty, while
+  `rate --root <missing dir>` was rejected. The root is now checked before the early return, so a
+  typo is the same one-line error (exit 1) on both commands. `status --no-estimate` still ignores
+  `--root`, as before.
+- Tests 110 -> 111 (the new one fails on 0.1.3).
+
 ## 0.1.3 (2026-12-17)
 
 - A non-finite or out-of-range reading no longer breaks anything. JSON parsers accept `1e999` and

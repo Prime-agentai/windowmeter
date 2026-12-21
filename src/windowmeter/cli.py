@@ -313,6 +313,9 @@ def _prices(path: str | None) -> PriceBook:
 
 def cmd_status(ns: argparse.Namespace) -> int:
     now = time.time()
+    # Check --root before the "no samples" early return: a typo'd root must fail the same way
+    # whether or not the ledger has data yet (it used to exit 0 on an empty ledger).
+    root = None if ns.no_estimate else _root(ns.root)
     samples = L.load(L.ledger_path(ns.ledger), since=now - 8 * 86400)
     if not samples:
         print("No samples yet. Take one now with `windowmeter probe`, or capture them as you work:\n"
@@ -320,8 +323,8 @@ def cmd_status(ns: argparse.Namespace) -> int:
               "  windowmeter setup --write              (interactive sessions, via the status line)")
         return 0
     est = {}
-    if not ns.no_estimate:
-        spends = load_spend(_root(ns.root), since=now - ns.since)
+    if root is not None:
+        spends = load_spend(root, since=now - ns.since)
         for w in ("five_hour", "seven_day"):
             rep = analyze([s for s in samples if s.ts >= now - ns.since], spends, w, _prices(ns.prices))
             if rep.overall.usd > 0:
