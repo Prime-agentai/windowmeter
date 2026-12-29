@@ -10,6 +10,7 @@ import re
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -430,13 +431,33 @@ def plan_setup(settings: dict[str, Any], me: str) -> tuple[dict[str, Any] | None
     return new, why
 
 
+def _write_replacing(path: Path, text: str) -> None:
+    """Replace ``path`` atomically, keeping its permission bits (a settings file often holds tokens in ``env``)."""
+    tmp = path.with_suffix(".windowmeter.tmp")
+    try:
+        mode: int | None = stat.S_IMODE(path.stat().st_mode) if path.exists() else None
+    except OSError:
+        mode = None
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # never wider than the original, even briefly
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        if mode is not None:
+            os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 def cmd_setup(ns: argparse.Namespace) -> int:
     base = os.environ.get("CLAUDE_CONFIG_DIR")
     path = Path(ns.settings).expanduser() if ns.settings else \
         (Path(base).expanduser() if base else Path.home() / ".claude") / "settings.json"
+    path = path.resolve()  # a symlinked settings file (dotfile managers) must stay a symlink
     try:
         settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, ValueError) as e:  # ValueError: bad JSON and non-UTF-8 bytes
         _warn(f"cannot read {path}: {e}")
         return 1
     if not isinstance(settings, dict):
@@ -453,15 +474,17 @@ def cmd_setup(ns: argparse.Namespace) -> int:
     if not ns.write:
         print("Dry run. Re-run with --write to apply (a timestamped backup is kept).")
         return 0
-    if path.exists():
-        backup = path.with_name(f"{path.name}.windowmeter-{time.strftime('%Y%m%d-%H%M%S')}.bak")
-        shutil.copy2(path, backup)
-        print(f"  backup: {backup}")
     settings["statusLine"] = new
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".windowmeter.tmp")
-    tmp.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    try:
+        if path.exists():
+            backup = path.with_name(f"{path.name}.windowmeter-{time.strftime('%Y%m%d-%H%M%S')}.bak")
+            shutil.copy2(path, backup)
+            print(f"  backup: {backup}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _write_replacing(path, json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
+    except OSError as e:
+        _warn(f"cannot write {path}: {e}; nothing was changed")
+        return 1
     print("Written. New Claude Code sessions will record a sample whenever the status line refreshes.")
     return 0
 

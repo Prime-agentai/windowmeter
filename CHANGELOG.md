@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.5 (2026-12-29)
+
+`windowmeter setup --write` no longer degrades the file it edits. Same defect class that
+memreceipt 0.1.4 had; found by running `setup --write` on scratch copies.
+
+- The rewritten settings file came out with the default umask mode, so a `0600` file with tokens in
+  `env` became `0664` (group-readable). It now keeps the original permission bits, and the temp file is
+  created `0600` so it is never wider while being written.
+- A symlinked settings file (dotfile managers such as stow) was replaced by a regular file and the real
+  file went stale. The link is now followed and stays a link.
+- Non-ASCII text was rewritten as `\uXXXX` escapes; it is now written as typed.
+- A settings file that is not UTF-8 was a traceback (`UnicodeDecodeError`); an unwritable directory was a
+  traceback and a failed write could leave `*.windowmeter.tmp` behind. Both are now a one-line
+  `cannot read` / `cannot write ...; nothing was changed` (exit 1), and the temp file is removed.
+- 6 new tests in `tests/test_setup_safety.py` (all 6 fail on 0.1.4 source). Tests 111 -> 117.
+
 ## 0.1.4 (2026-12-21)
 
 Found by running [argprobe](https://github.com/Prime-agentai/argprobe) (black-box argument prober)
